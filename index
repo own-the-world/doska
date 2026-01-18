@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Доска объявлений</title>
+    <style>
+        body { font-family: Arial; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .ad { border: 1px solid #ccc; padding: 15px; margin: 10px 0; }
+        form { background: #f5f5f5; padding: 20px; border-radius: 8px; }
+        input, textarea { width: 100%; padding: 10px; margin: 5px 0; }
+    </style>
+</head>
+<body>
+    <h1>📋 Доска объявлений</h1>
+    
+    <!-- Форма добавления -->
+    <form id="adForm">
+        <h3>Добавить объявление:</h3>
+        <input type="text" name="title" placeholder="Заголовок" required>
+        <textarea name="description" placeholder="Описание" rows="4" required></textarea>
+        <input type="text" name="contact" placeholder="Ваши контакты" required>
+        <input type="hidden" name="key" value="мой_секретный_ключ">
+        <button type="submit">Опубликовать</button>
+    </form>
+    
+    <!-- Список объявлений -->
+    <h2>Все объявления:</h2>
+    <div id="adsContainer">
+        Загрузка...
+    </div>
+    
+    <script>
+        // ВАША ССЫЛКА Apps Script
+        const SCRIPT_URL = 'https://script.google.com/macros/s/ВАША_ССЫЛКА/exec';
+        const SECRET_KEY = 'мой_секретный_ключ';
+        
+        // Загружаем объявления при загрузке страницы
+        document.addEventListener('DOMContentLoaded', function() {
+            loadAds();
+        });
+        
+        // Функция загрузки объявлений
+        async function loadAds() {
+            try {
+                const response = await fetch(`${SCRIPT_URL}?action=get`);
+                const ads = await response.json();
+                displayAds(ads);
+            } catch (error) {
+                console.error('Ошибка загрузки:', error);
+                document.getElementById('adsContainer').innerHTML = 
+                    '<p style="color:red">Ошибка загрузки объявлений</p>';
+            }
+        }
+        
+        // Функция отображения объявлений
+        function displayAds(ads) {
+            const container = document.getElementById('adsContainer');
+            
+            if (!ads || ads.length === 0) {
+                container.innerHTML = '<p>Пока нет объявлений</p>';
+                return;
+            }
+            
+            container.innerHTML = ads.map(ad => `
+                <div class="ad">
+                    <h3>${escapeHtml(ad.title)}</h3>
+                    <p>${escapeHtml(ad.description)}</p>
+                    <small>
+                        📅 ${formatDate(ad.date)} | 
+                        📞 ${escapeHtml(ad.contact)}
+                    </small>
+                </div>
+            `).join('');
+        }
+        
+        // Обработка формы
+        document.getElementById('adForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const adData = {
+                title: formData.get('title'),
+                description: formData.get('description'),
+                contact: formData.get('contact'),
+                key: SECRET_KEY
+            };
+            
+            try {
+                const response = await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(adData)
+                });
+                
+                // Очищаем форму
+                this.reset();
+                
+                // Обновляем список через 2 секунды
+                setTimeout(loadAds, 2000);
+                
+                alert('✅ Объявление добавлено!');
+                
+            } catch (error) {
+                alert('❌ Ошибка при добавлении');
+            }
+        });
+        
+        // Вспомогательные функции
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        function formatDate(dateString) {
+            if (!dateString) return '';
+            try {
+                return new Date(dateString).toLocaleDateString('ru-RU');
+            } catch {
+                return dateString;
+            }
+        }
+    </script>
+</body>
+</html>
